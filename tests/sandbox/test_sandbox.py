@@ -200,3 +200,45 @@ def test_to_jsonable_row_cap():
     kind, value, truncated = to_jsonable(pd.DataFrame({"a": range(50)}), 10)
     assert kind == "dataframe" and truncated
     assert value["n_rows"] == 50 and len(value["data"]) == 10
+
+
+# --- leftover row-number columns -----------------------------------------------------------------
+
+SALES = pd.DataFrame(
+    {"region": ["East", "North", "South", "West"], "revenue": [777000, 905980, 717340, 982740]}
+)
+
+
+def test_shuffled_row_numbers_are_not_a_column():
+    sorted_frame = SALES.sort_values("revenue", ascending=False)  # index 3, 1, 0, 2
+    _, value, _ = to_jsonable(sorted_frame, 10)
+    assert value["columns"] == ["region", "revenue"]
+    assert value["data"][0] == ["West", 982740]
+
+
+def test_reset_index_leftover_is_dropped():
+    leftover = SALES.sort_values("revenue", ascending=False).reset_index()  # adds "index"
+    _, value, _ = to_jsonable(leftover, 10)
+    assert value["columns"] == ["region", "revenue"]
+
+
+def test_named_index_is_kept_as_a_column():
+    grouped = SALES.set_index("region")["revenue"].sort_values()
+    _, value, _ = to_jsonable(grouped, 10)
+    assert value["columns"] == ["region", "revenue"]
+
+
+def test_real_index_column_is_kept():
+    data = pd.DataFrame({"index": [10, 20, 30], "v": [1, 2, 3]})
+    assert to_jsonable(data, 10)[1]["columns"] == ["index", "v"]
+    lone = pd.DataFrame({"index": [2, 0, 1]})
+    assert to_jsonable(lone, 10)[1]["columns"] == ["index"]
+
+
+def test_equivalent_results_match_with_or_without_leftover_index():
+    from datapilot.agents.verifier import results_match
+
+    a = to_jsonable(SALES.sort_values("revenue", ascending=False).reset_index(), 10)
+    b = to_jsonable(SALES.sort_values("revenue", ascending=False).reset_index(drop=True), 10)
+    ok, why = results_match(a[0], a[1], b[0], b[1], rel_tol=1e-6, abs_tol=1e-9)
+    assert ok, why

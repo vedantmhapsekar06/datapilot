@@ -114,13 +114,36 @@ def _frame_to_json(df: Any, max_rows: int) -> dict[str, Any]:
     if isinstance(df.columns, pd.MultiIndex):
         df = df.copy()
         df.columns = [" / ".join(str(p) for p in col if str(p)) for col in df.columns]
-    default_index = isinstance(df.index, pd.RangeIndex) and df.index.name is None
-    if not default_index:
-        df = df.reset_index()
+    # An unnamed integer index is pandas' row numbering (possibly shuffled by sort_values or
+    # thinned by a filter), not data: drop it instead of turning it into an "index" column.
+    row_numbers = df.index.name is None and pd.api.types.is_integer_dtype(df.index.dtype)
+    df = df.reset_index(drop=row_numbers)
+    df = _drop_leftover_index(df)
     columns = [str(c) for c in df.columns]
     head = df.head(max_rows)
     data = [[json_scalar(v) for v in row] for row in head.itertuples(index=False, name=None)]
     return {"columns": columns, "data": data, "n_rows": int(len(df))}
+
+
+LEFTOVER_INDEX_NAMES = ("index", "level_0")
+
+
+def _drop_leftover_index(df: Any) -> Any:
+    """Drop columns left behind by a bare `reset_index()`: named "index"/"level_0" and holding
+    exactly the row numbers 0..n-1 in some order. They carry no data, and keeping them makes two
+    equivalent results look different to the cross-check."""
+    import pandas as pd
+
+    n = len(df)
+    for name in LEFTOVER_INDEX_NAMES:
+        if name not in df.columns or df.shape[1] < 2 or n == 0:
+            continue
+        col = df[name]
+        if isinstance(col, pd.DataFrame) or not pd.api.types.is_integer_dtype(col.dtype):
+            continue
+        if sorted(col.tolist()) == list(range(n)):
+            df = df.drop(columns=name)
+    return df
 
 
 def _to_json_value(value: Any, max_rows: int, depth: int = 0) -> Any:
@@ -148,9 +171,8 @@ def _series_frame(series: Any) -> Any:
 
     name = series.name if series.name is not None else "value"
     frame = series.to_frame(name=str(name))
-    if isinstance(series.index, pd.RangeIndex) and series.index.name is None:
-        return frame
-    return frame.reset_index()
+    row_numbers = series.index.name is None and pd.api.types.is_integer_dtype(series.index.dtype)
+    return frame.reset_index(drop=row_numbers)
 
 
 def to_jsonable(value: Any, max_rows: int) -> tuple[str, Any, bool]:
