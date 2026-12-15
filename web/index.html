@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DataPilot</title>
+  <meta name="description" content="Ask a spreadsheet a question. Get an answer backed by code that ran and was verified.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◆</span>
+      <span class="brand-name">DataPilot</span>
+      <span class="tagline">answers backed by code that ran and was verified</span>
+    </div>
+    <div id="health" class="health" title="Backend status">checking…</div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar" aria-label="Data">
+      <section class="panel">
+        <h2>1. Upload data</h2>
+        <label id="dropzone" class="dropzone" for="file-input">
+          <input id="file-input" type="file" accept=".csv,.xlsx" hidden>
+          <span class="dz-title">Drop a CSV or XLSX here</span>
+          <span class="dz-sub">or click to browse</span>
+        </label>
+        <p id="upload-status" class="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="profile-panel" class="panel hidden">
+        <h2>Data profile</h2>
+        <div id="profile-summary" class="profile-summary"></div>
+        <div class="table-scroll">
+          <table class="profile-table">
+            <thead>
+              <tr><th>Column</th><th>Type</th><th>Nulls</th><th>Unique</th><th>Range / top</th></tr>
+            </thead>
+            <tbody id="profile-body"></tbody>
+          </table>
+        </div>
+        <p class="privacy">Only this profile (plus a few sample rows) is sent to the LLM, never the file.</p>
+      </section>
+    </aside>
+
+    <section class="chat" aria-label="Questions and answers">
+      <div id="messages" class="messages">
+        <div class="empty-state" id="empty-state">
+          <h1>Ask your spreadsheet a question</h1>
+          <p>Upload a file, then ask in plain English. Every answer comes from pandas code that ran
+             in a sandbox and passed up to six verification checks. When DataPilot cannot verify
+             an answer, it says so instead of guessing.</p>
+          <ol class="how">
+            <li><b>Plan</b>: the Planner turns your question into steps.</li>
+            <li><b>Code</b>: the Analyst writes pandas code.</li>
+            <li><b>Verify</b>: the Verifier runs it, cross-checks it and repairs it from real errors.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div id="suggestions" class="suggestions"></div>
+
+      <form id="ask-form" class="ask-form" autocomplete="off">
+        <textarea id="question" rows="1" maxlength="1000"
+                  placeholder="Upload a file first…" disabled aria-label="Your question"></textarea>
+        <button id="ask-button" type="submit" disabled>Ask</button>
+      </form>
+    </section>
+  </main>
+
+  <template id="tpl-answer">
+    <article class="card answer">
+      <div class="card-head">
+        <span class="badge"></span>
+        <span class="meta"></span>
+      </div>
+      <p class="answer-text"></p>
+      <div class="charts"></div>
+      <div class="result"></div>
+      <details class="trace">
+        <summary>Execution trace</summary>
+        <div class="trace-body"></div>
+      </details>
+    </article>
+  </template>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
