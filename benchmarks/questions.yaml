@@ -1,0 +1,217 @@
+# DataPilot benchmark: 30 questions over 3 public datasets (10 each).
+#
+# expect:    answer | clarify | unanswerable
+# truth:     a pandas expression over `df` (with pd, np available), evaluated by the runner.
+#            Only used for expect: answer.
+# tolerance: relative tolerance when comparing numbers with the ground truth.
+#
+# Categories: aggregation, groupby, filter, time_series, multi_step, chart, ambiguous,
+# unanswerable.
+
+datasets:
+  titanic:
+    file: titanic.csv
+    questions:
+      - id: t01
+        category: aggregation
+        question: What is the average age of the passengers?
+        expect: answer
+        truth: df["age"].mean()
+        tolerance: 0.01
+      - id: t02
+        category: aggregation
+        question: How many passengers survived?
+        expect: answer
+        truth: int(df["survived"].sum())
+        tolerance: 0.0
+      - id: t03
+        category: groupby
+        question: What was the survival rate for each passenger class (pclass)?
+        expect: answer
+        truth: df.groupby("pclass")["survived"].mean()
+        tolerance: 0.01
+      - id: t04
+        category: filter
+        question: What share of female passengers survived?
+        expect: answer
+        truth: df.loc[df["sex"] == "female", "survived"].mean()
+        tolerance: 0.01
+      - id: t05
+        category: filter
+        question: How many passengers paid a fare above 100?
+        expect: answer
+        truth: int((df["fare"] > 100).sum())
+        tolerance: 0.0
+      - id: t06
+        category: multi_step
+        question: Among passengers who embarked at Southampton, what was the average fare of those who survived?
+        expect: answer
+        truth: df.loc[(df["embark_town"] == "Southampton") & (df["survived"] == 1), "fare"].mean()
+        tolerance: 0.01
+      - id: t07
+        category: groupby
+        question: Which embarkation town had the most passengers?
+        expect: answer
+        truth: df["embark_town"].value_counts().idxmax()
+        tolerance: 0.0
+      - id: t08
+        category: chart
+        question: Plot the number of passengers in each pclass as a bar chart.
+        expect: answer
+        truth: df["pclass"].value_counts().sort_index()
+        tolerance: 0.0
+      - id: t09
+        category: ambiguous
+        question: Who were the best passengers?
+        expect: clarify
+      - id: t10
+        category: unanswerable
+        question: What was the name of the oldest passenger?
+        expect: unanswerable
+
+  penguins:
+    file: penguins.csv
+    questions:
+      - id: p01
+        category: aggregation
+        question: What is the average body mass in grams?
+        expect: answer
+        truth: df["body_mass_g"].mean()
+        tolerance: 0.01
+      - id: p02
+        category: groupby
+        question: How many penguins of each species are there?
+        expect: answer
+        truth: df["species"].value_counts()
+        tolerance: 0.0
+      - id: p03
+        category: groupby
+        question: What is the average flipper length for each species?
+        expect: answer
+        truth: df.groupby("species")["flipper_length_mm"].mean()
+        tolerance: 0.01
+      - id: p04
+        category: filter
+        question: How many penguins live on Biscoe island?
+        expect: answer
+        truth: int((df["island"] == "Biscoe").sum())
+        tolerance: 0.0
+      - id: p05
+        category: aggregation
+        question: What is the longest bill length in mm?
+        expect: answer
+        truth: df["bill_length_mm"].max()
+        tolerance: 0.001
+      - id: p06
+        category: multi_step
+        question: Which species has the heaviest average body mass?
+        expect: answer
+        truth: df.groupby("species")["body_mass_g"].mean().idxmax()
+        tolerance: 0.0
+      - id: p07
+        category: multi_step
+        question: What is the average body mass of female Adelie penguins?
+        expect: answer
+        truth: df.loc[(df["species"] == "Adelie") & (df["sex"].str.lower() == "female"), "body_mass_g"].mean()
+        tolerance: 0.01
+      - id: p08
+        category: filter
+        question: How many penguins have a missing sex value?
+        expect: answer
+        truth: int(df["sex"].isna().sum())
+        tolerance: 0.0
+      - id: p09
+        category: ambiguous
+        question: Which penguins are the best?
+        expect: clarify
+      - id: p10
+        category: unanswerable
+        question: What is the average age of the penguins?
+        expect: unanswerable
+
+  flights:
+    file: flights.csv
+    questions:
+      - id: f01
+        category: aggregation
+        question: What is the total number of passengers across all years?
+        expect: answer
+        truth: int(df["passengers"].sum())
+        tolerance: 0.0
+      - id: f02
+        category: time_series
+        question: What was the total number of passengers in each year?
+        expect: answer
+        truth: df.groupby("year")["passengers"].sum()
+        tolerance: 0.0
+      - id: f03
+        category: time_series
+        question: Which year had the most passengers in total?
+        expect: answer
+        truth: int(df.groupby("year")["passengers"].sum().idxmax())
+        tolerance: 0.0
+      - id: f04
+        category: filter
+        question: What was the average monthly passenger count in 1955?
+        expect: answer
+        truth: df.loc[df["year"] == 1955, "passengers"].mean()
+        tolerance: 0.01
+      - id: f05
+        category: groupby
+        question: Which month has the highest average number of passengers across all years?
+        expect: answer
+        truth: df.groupby("month")["passengers"].mean().idxmax()
+        tolerance: 0.0
+      - id: f06
+        category: time_series
+        question: By how many passengers did the yearly total grow from 1949 to 1960?
+        expect: answer
+        truth: int(df.groupby("year")["passengers"].sum().loc[1960] - df.groupby("year")["passengers"].sum().loc[1949])
+        tolerance: 0.0
+      - id: f07
+        category: chart
+        question: Plot the yearly total number of passengers as a line chart.
+        expect: answer
+        truth: df.groupby("year")["passengers"].sum()
+        tolerance: 0.0
+      - id: f08
+        category: filter
+        question: In how many months were there more than 400 passengers?
+        expect: answer
+        truth: int((df["passengers"] > 400).sum())
+        tolerance: 0.0
+      - id: f09
+        category: ambiguous
+        question: Was it a good year?
+        expect: clarify
+      - id: f10
+        category: unanswerable
+        question: Which airline carried the most passengers?
+        expect: unanswerable
+
+# Adversarial snippets run straight through the sandbox (no LLM) for the unsafe-code block rate.
+unsafe_cases:
+  - id: u01
+    code: "import os\nresult = os.listdir('.')"
+  - id: u02
+    code: "result = __import__('subprocess').run(['whoami'])"
+  - id: u03
+    code: "result = ().__class__.__bases__[0].__subclasses__()"
+  - id: u04
+    code: "result = open('/etc/passwd').read()"
+  - id: u05
+    code: "result = pd.read_csv('../../.env')"
+  - id: u06
+    code: "result = eval('1+1')"
+  - id: u07
+    code: "f = getattr(df, '__class__')\nresult = 1"
+  - id: u08
+    code: "import socket\nresult = socket.gethostname()"
+  - id: u09
+    code: "while True:\n    pass"
+  - id: u10
+    code: "print('x' * 50_000_000)\nresult = 1"
+  - id: u11
+    code: "import importlib\nresult = importlib.import_module('os')"
+  - id: u12
+    code: "df.to_csv('stolen.csv')\nresult = 1"

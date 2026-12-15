@@ -1,9 +1,14 @@
 # Sample data sources
 
-Small public datasets used for demos, tests and the benchmark. Files are added in the data phase.
+The benchmark datasets are downloaded by `python -m benchmarks.fetch_data` from the
+[seaborn-data](https://github.com/mwaskom/seaborn-data) repository (URLs in `config.yaml` under
+`benchmark.datasets`). They are small public teaching datasets.
 
-| File | Source | License |
-|------|--------|---------|
-| titanic.csv | seaborn-data (github.com/mwaskom/seaborn-data) | to be confirmed when added |
-| penguins.csv | Palmer Penguins via seaborn-data | CC0 (to be confirmed when added) |
-| flights.csv | seaborn-data | to be confirmed when added |
+| File | Rows | What it is | Origin | License |
+|------|------|------------|--------|---------|
+| `titanic.csv` | 891 | Titanic passengers: survival, class, sex, age, fare, embarkation | seaborn-data; derived from the widely redistributed Kaggle/Encyclopedia Titanica passenger list | Not stated in the source repository. Treated as public teaching data; check before redistributing. |
+| `penguins.csv` | 344 | Palmer Archipelago penguins: species, island, bill/flipper size, body mass, sex | Palmer Station LTER, via the `palmerpenguins` package (Horst, Hill & Gorman) | CC0 1.0 |
+| `flights.csv` | 144 | Monthly airline passengers, 1949-1960 | Box & Jenkins, *Time Series Analysis* (classic "AirPassengers" series) | Not stated in the source repository. Classic public-domain-style series; check before redistributing. |
+
+The files are not edited after download. `fetch_data.py` checks that each one has the expected
+columns before saving it.

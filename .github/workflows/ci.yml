@@ -8,12 +8,13 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
-      # No real key in CI: every test that touches the LLM uses a mock.
+      # No real key in CI: every test that touches the LLM uses a scripted fake.
       GROQ_API_KEY: ""
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -24,4 +25,9 @@ jobs:
           ruff check .
           ruff format --check .
       - name: Test
-        run: pytest
+        run: pytest --durations=10
+      - name: Secret scan
+        run: |
+          if git grep -nE "gsk_[A-Za-z0-9]{20,}" -- . ':!tests/*'; then
+            echo "Possible Groq key committed"; exit 1
+          fi
