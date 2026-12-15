@@ -152,7 +152,7 @@ datapilot/
 
 ## 6. Current status
 
-**v1.0 feature-complete locally (2026-12-15).** Everything above is built. Locally, **173 tests
+**v1.0 feature-complete locally (2026-12-15).** Everything above is built. Locally, **178 tests
 pass and 6 are skipped** (the clarify/unanswerable truth cases), and ruff is clean. The app was
 smoke-tested in a browser: upload and profile work, the no-key error card is clean, and the
 answer card and trace render correctly.
@@ -180,7 +180,7 @@ answer card and trace render correctly.
   workflow-file error. After `gh workflow disable ci.yml` + `gh workflow enable ci.yml`, a push
   with a new commit started CI on a temporary branch. A re-push of an existing commit still did
   not. The likely cause is a stale workflow registration from when the repo was created, but this
-  is unproven. Confirm on the next push to `main`. If it recurs, repeat the disable/enable and
+  is unproven. A push to `main` on 2026-12-15 then started CI by itself. If it recurs, repeat the disable/enable and
   start runs with `gh workflow run ci.yml --ref main`.
 - **Groq free-tier caps:** about 10 RPM, 100 requests/day and 8K tokens/min per model (read from
   the docs on 2026-12-15, and the table had no plan label). A full benchmark needs about 250–350

@@ -12,3 +12,10 @@ The benchmark datasets are downloaded by `python -m benchmarks.fetch_data` from 
 
 The files are not edited after download. `fetch_data.py` checks that each one has the expected
 columns before saving it.
+
+## Demo data
+
+`store_sales.csv` (144 rows: 12 months × 4 regions × 3 products) is **synthetic**. It was
+generated with a fixed random seed for the README screenshots, and it is not real sales data. It
+has a seasonal pattern and a November spike, so trend, group-by and chart questions have
+something to find. License: MIT, like the rest of the repo.

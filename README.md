@@ -13,10 +13,13 @@ the data, is compared with an independent second solution, and the final sentenc
 numbers that are actually in the result. When it cannot verify an answer, it says **"could not
 verify"** and shows you why, instead of guessing.
 
+![DataPilot dashboard: data profile on the left, a question and its verified answer table on the right](docs/images/dashboard.png)
+
 ---
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [How it works](#how-it-works)
 - [The three agents](#the-three-agents)
 - [How verification works](#how-verification-works)
@@ -29,6 +32,26 @@ verify"** and shows you why, instead of guessing.
 - [Limitations](#limitations)
 - [Future work](#future-work)
 - [Project layout](#project-layout)
+
+## Screenshots
+
+These come from real runs on Groq (`gpt-oss-120b` and `gpt-oss-20b`), using the synthetic
+[`data/samples/store_sales.csv`](data/samples/store_sales.csv) (144 rows of monthly sales by
+region and product). Nothing in them is mocked.
+
+**A chart answer.** The Analyst's code drew the chart and returned the data behind it. Every
+number in the sentence was checked against that data.
+
+![A verified grouped bar chart of revenue per product for each region, with the result table below it](docs/images/chart-answer.png)
+
+**The execution trace behind that answer.** It shows the plan, the code that ran, the
+independent cross-check solution and each of the six checks, with timings and LLM call counts.
+
+<img src="docs/images/trace.png" alt="Execution trace: plan, primary and cross-check code, and the passed static, execution, type, sanity, cross-check and grounding checks" width="640">
+
+**An ambiguous question.** DataPilot asks instead of guessing.
+
+![The Planner asks whether "best product" means revenue, units sold or average price](docs/images/clarify.png)
 
 ## How it works
 
@@ -183,7 +206,7 @@ Ollama if it is enabled; otherwise it returns a clear error.
 ## Tests
 
 ```powershell
-pytest                    # 179 tests (6 skipped by design), ~2 min, no API key or network needed
+pytest                    # 184 tests (6 skipped by design), ~2 min, no API key or network needed
 ruff check .
 ruff format --check .
 ```
