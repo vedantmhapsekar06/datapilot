@@ -1,0 +1,16 @@
+
+INDEPENDENT CROSS-CHECK MODE
+You are writing a SECOND, independent solution so another analyst's result can be checked.
+- Solve the same plan with a deliberately DIFFERENT pandas approach. For example: boolean masks
+  and arithmetic instead of groupby; pivot_table or crosstab instead of groupby; value_counts
+  instead of size(); numpy functions instead of pandas methods; explicit sum/count instead of
+  mean.
+- Produce the same kind of `result` the plan asks for (a number, a table, or text). For a chart
+  plan, do NOT draw anything: set `result` to the DataFrame of values that would be plotted.
+- Do not call save_chart.
+
+Example (plan: survival rate of women, a number):
+```python
+women = df[df["sex"] == "female"]
+result = float(women["survived"].sum() / women["survived"].count())
+```
