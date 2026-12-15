@@ -1,0 +1,75 @@
+# DataPilot configuration. Secrets never go here: they live in .env (see .env.example).
+# Override the path with the DATAPILOT_CONFIG environment variable.
+
+app:
+  log_level: INFO              # DEBUG | INFO | WARNING | ERROR
+
+# Groq model IDs, checked against console.groq.com/docs/models on 2026-12-15.
+# llama-3.x models were shut down for the free tier on 2026-08-16; gpt-oss replaced them.
+models:
+  reasoning: openai/gpt-oss-120b   # Planner, Analyst, Verifier cross-check
+  fast: openai/gpt-oss-20b         # cheap steps such as answer wording
+
+llm:
+  primary: groq                # groq | ollama
+  fallback: ollama             # ollama | none (used only if ollama.enabled is true)
+  temperature: 0.0
+  max_tokens: 2048
+  request_timeout_s: 60
+  max_parse_retries: 2         # re-ask when a reply fails Pydantic validation
+  rate_limit:
+    requests_per_minute: 8     # client-side throttle, under Groq free tier (10 RPM)
+    max_retries: 5             # retries on 429 / 5xx
+    backoff_base_s: 2.0
+    backoff_max_s: 60.0
+  budget:
+    max_calls_per_run: 14      # hard cap on LLM calls for one question
+  cache:
+    enabled: true
+    path: .cache/llm_cache.sqlite
+
+groq:
+  base_url: https://api.groq.com/openai/v1
+
+ollama:
+  enabled: false
+  base_url: http://localhost:11434
+  models:                      # any models you have pulled locally
+    reasoning: qwen2.5-coder:7b
+    fast: llama3.2:3b
+
+data:
+  max_upload_mb: 20
+  allowed_extensions: [".csv", ".xlsx"]
+
+profile:
+  sample_rows: 5               # 0 = schema only, no row values leave the machine
+  max_columns: 60
+  top_values: 5
+
+sandbox:
+  backend: subprocess          # subprocess | docker (docker only if DevFlow's executor is adopted)
+  timeout_s: 20
+  max_output_bytes: 1000000
+  memory_limit_mb: 512         # enforced via `resource` on Linux, best-effort on Windows
+  allowed_imports: [pandas, numpy, matplotlib, matplotlib.pyplot, math, datetime, statistics]
+  chart_dpi: 110
+
+verifier:
+  max_repair_attempts: 3
+  cross_check: true
+  rel_tol: 1.0e-6              # cross-check numeric tolerance
+  abs_tol: 1.0e-9
+  grounding_rel_tol: 0.01      # numbers in the answer may be rounded by up to 1%
+
+storage:
+  db_path: .data/datapilot.sqlite
+  artifacts_dir: .data/artifacts   # uploaded files and charts
+
+api:
+  host: 127.0.0.1
+  port: 8000
+
+benchmark:
+  questions_path: benchmarks/questions.yaml
+  results_dir: benchmarks/results
