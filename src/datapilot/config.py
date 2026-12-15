@@ -70,10 +70,6 @@ class LLMConfig(_Section):
     cache: CacheConfig
 
 
-class GroqConfig(_Section):
-    base_url: str
-
-
 class OllamaConfig(_Section):
     enabled: bool = False
     base_url: str
@@ -82,6 +78,7 @@ class OllamaConfig(_Section):
 
 class DataConfig(_Section):
     max_upload_mb: int = Field(gt=0)
+    max_rows: int = Field(gt=0)
     allowed_extensions: tuple[str, ...]
 
 
@@ -89,13 +86,14 @@ class ProfileConfig(_Section):
     sample_rows: int = Field(ge=0, description="0 = schema only")
     max_columns: int = Field(gt=0)
     top_values: int = Field(ge=0)
+    max_value_chars: int = Field(gt=0)
 
 
 class SandboxConfig(_Section):
-    backend: Literal["subprocess", "docker"]
     timeout_s: float = Field(gt=0)
     max_output_bytes: int = Field(gt=0)
     memory_limit_mb: int = Field(gt=0)
+    max_result_rows: int = Field(gt=0)
     allowed_imports: tuple[str, ...]
     chart_dpi: int = Field(gt=0)
 
@@ -103,9 +101,11 @@ class SandboxConfig(_Section):
 class VerifierConfig(_Section):
     max_repair_attempts: int = Field(ge=0)
     cross_check: bool = True
+    cross_check_retries: int = Field(ge=0)
     rel_tol: float = Field(ge=0)
     abs_tol: float = Field(ge=0)
     grounding_rel_tol: float = Field(ge=0)
+    grounding_retries: int = Field(ge=0)
 
 
 class StorageConfig(_Section):
@@ -116,18 +116,21 @@ class StorageConfig(_Section):
 class ApiConfig(_Section):
     host: str
     port: int = Field(gt=0, lt=65536)
+    web_dir: Path
+    max_question_chars: int = Field(gt=0)
 
 
 class BenchmarkConfig(_Section):
     questions_path: Path
     results_dir: Path
+    data_dir: Path
+    datasets: dict[str, str]
 
 
 class Settings(_Section):
     app: AppConfig
     models: ModelsConfig
     llm: LLMConfig
-    groq: GroqConfig
     ollama: OllamaConfig
     data: DataConfig
     profile: ProfileConfig

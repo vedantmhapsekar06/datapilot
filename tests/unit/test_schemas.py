@@ -29,7 +29,14 @@ def test_plan_requires_clarifying_question_when_ambiguous():
         Plan(intent="?", expected_answer_type=AnswerType.TEXT, is_ambiguous=True)
 
 
-def test_plan_requires_steps_when_not_ambiguous():
+def test_plan_requires_reason_when_unanswerable():
+    with pytest.raises(ValidationError, match="unanswerable_reason"):
+        Plan(intent="?", answerable=False)
+    plan = Plan(intent="?", answerable=False, unanswerable_reason="no name column")
+    assert not plan.runnable
+
+
+def test_plan_requires_steps_when_runnable():
     with pytest.raises(ValidationError, match="at least one step"):
         Plan(intent="mean age", expected_answer_type=AnswerType.NUMBER)
 
@@ -37,10 +44,12 @@ def test_plan_requires_steps_when_not_ambiguous():
 def test_plan_parses_llm_json():
     plan = Plan.model_validate_json(
         '{"intent": "Average fare by class", "columns_needed": ["pclass", "fare"],'
-        ' "steps": ["group by pclass", "mean of fare"], "expected_answer_type": "table"}'
+        ' "steps": ["group by pclass", "mean of fare"], "expected_answer_type": "table",'
+        ' "is_ambiguous": false, "clarifying_question": null,'
+        ' "answerable": true, "unanswerable_reason": null}'
     )
     assert plan.expected_answer_type is AnswerType.TABLE
-    assert not plan.is_ambiguous
+    assert plan.runnable
 
 
 def test_extra_fields_rejected():
@@ -62,42 +71,46 @@ def test_could_not_verify_requires_reason():
         Verdict(status=VerdictStatus.COULD_NOT_VERIFY, attempts_used=3)
 
 
-def test_code_attempt_passed():
+def test_code_attempt_passed_and_first_failure():
     attempt = CodeAttempt(attempt=1, code="result = 1")
     assert not attempt.passed  # no checks run yet
     attempt.checks = _passing_checks()
-    assert attempt.passed
+    assert attempt.passed and attempt.first_failure() is None
+    attempt.checks[2] = CheckResult(name=CheckName.TYPE, passed=False, message="bad")
+    assert attempt.first_failure().name is CheckName.TYPE
 
 
 def test_answer_response_status_fields():
+    base = {"run_id": "r", "session_id": "s", "question": "q"}
     with pytest.raises(ValidationError):
-        AnswerResponse(run_id="r", status=RunStatus.ANSWERED)
+        AnswerResponse(**base, status=RunStatus.ANSWERED)
     with pytest.raises(ValidationError):
-        AnswerResponse(run_id="r", status=RunStatus.NEEDS_CLARIFICATION)
+        AnswerResponse(**base, status=RunStatus.NEEDS_CLARIFICATION)
+    with pytest.raises(ValidationError):
+        AnswerResponse(**base, status=RunStatus.ERROR)
+    AnswerResponse(**base, status=RunStatus.ERROR, message="boom")
 
 
-def test_run_trace_round_trip():
+def test_profile_lookup():
     profile = DataProfile(
         file_name="t.csv",
         n_rows=3,
         n_cols=1,
         columns=[
             ColumnProfile(
-                name="age",
-                dtype="float64",
-                kind=ColumnKind.NUMERIC,
-                null_count=0,
-                unique_count=3,
-                min=1.0,
-                max=3.0,
-                mean=2.0,
+                name="age", dtype="float64", kind=ColumnKind.NUMERIC, null_count=0, unique_count=3
             )
         ],
     )
+    assert profile.column("age").kind is ColumnKind.NUMERIC
+    assert profile.column("nope") is None
+    assert profile.column_names == ["age"]
+
+
+def test_run_trace_round_trip():
     trace = RunTrace(
         session_id="s1",
         question="What is the mean age?",
-        profile=profile,
         attempts=[
             CodeAttempt(
                 attempt=1,
@@ -112,4 +125,4 @@ def test_run_trace_round_trip():
     )
     restored = RunTrace.model_validate_json(trace.model_dump_json())
     assert restored == trace
-    assert restored.profile.column("age").mean == 2.0
+    assert restored.primary_attempts()[0].execution.result == 2.0

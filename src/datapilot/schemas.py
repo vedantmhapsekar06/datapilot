@@ -20,6 +20,7 @@ def _now() -> datetime:
 
 
 def new_id() -> str:
+    """Return a random 32-character hex id."""
     return uuid4().hex
 
 
@@ -66,7 +67,12 @@ class DataProfile(_Model):
     sample_rows: list[dict[str, Any]] = Field(default_factory=list)
 
     def column(self, name: str) -> ColumnProfile | None:
+        """Return the profile of column `name`, or None if it is not profiled."""
         return next((c for c in self.columns if c.name == name), None)
+
+    @property
+    def column_names(self) -> list[str]:
+        return [c.name for c in self.columns]
 
 
 # --- Planning -----------------------------------------------------------------------------------
@@ -83,17 +89,26 @@ class Plan(_Model):
     intent: str = Field(description="One sentence: what the user wants to know")
     columns_needed: list[str] = Field(default_factory=list)
     steps: list[str] = Field(default_factory=list)
-    expected_answer_type: AnswerType
+    expected_answer_type: AnswerType = AnswerType.TEXT
     is_ambiguous: bool = False
     clarifying_question: str | None = None
+    answerable: bool = True
+    unanswerable_reason: str | None = None
 
     @model_validator(mode="after")
-    def _check_ambiguity(self) -> Plan:
+    def _check_consistency(self) -> Plan:
         if self.is_ambiguous and not (self.clarifying_question or "").strip():
             raise ValueError("an ambiguous plan must include a clarifying_question")
-        if not self.is_ambiguous and not self.steps:
-            raise ValueError("a non-ambiguous plan must include at least one step")
+        if not self.answerable and not (self.unanswerable_reason or "").strip():
+            raise ValueError("an unanswerable plan must include an unanswerable_reason")
+        if self.answerable and not self.is_ambiguous and not self.steps:
+            raise ValueError("an answerable plan must include at least one step")
         return self
+
+    @property
+    def runnable(self) -> bool:
+        """True when the pipeline should go on to write and run code."""
+        return self.answerable and not self.is_ambiguous
 
 
 # --- Code and execution -------------------------------------------------------------------------
@@ -117,8 +132,10 @@ class ExecutionResult(_Model):
     ok: bool = Field(description="Process exited cleanly and `result` exists")
     exit_code: int | None = None
     timed_out: bool = False
+    blocked: bool = Field(default=False, description="Rejected by static checks, never ran")
     stdout: str = ""
     stderr: str = ""
+    output_truncated: bool = False
     result_kind: ResultKind = ResultKind.NONE
     result: Any = Field(default=None, description="JSON-safe form of `result`")
     chart_paths: list[str] = Field(default_factory=list)
@@ -154,6 +171,9 @@ class CodeAttempt(_Model):
     def passed(self) -> bool:
         return bool(self.checks) and all(c.passed for c in self.checks)
 
+    def first_failure(self) -> CheckResult | None:
+        return next((c for c in self.checks if not c.passed), None)
+
 
 # --- Verdict and run trace ----------------------------------------------------------------------
 
@@ -183,6 +203,7 @@ class Verdict(_Model):
 class RunStatus(StrEnum):
     ANSWERED = "answered"
     NEEDS_CLARIFICATION = "needs_clarification"
+    UNANSWERABLE = "unanswerable"
     COULD_NOT_VERIFY = "could_not_verify"
     ERROR = "error"
 
@@ -193,27 +214,38 @@ class RunTrace(_Model):
     run_id: str = Field(default_factory=new_id)
     session_id: str
     question: str
+    mode: str = "full"
     status: RunStatus | None = None
-    profile: DataProfile | None = None
     plan: Plan | None = None
     attempts: list[CodeAttempt] = Field(default_factory=list)
     verdict: Verdict | None = None
     answer: str | None = None
+    final_result: Any = None
+    final_result_kind: ResultKind = ResultKind.NONE
+    chart_urls: list[str] = Field(default_factory=list)
     llm_calls: int = Field(default=0, ge=0)
     cache_hits: int = Field(default=0, ge=0)
     latency_ms: int = Field(default=0, ge=0)
-    error: str | None = None
+    timings_ms: dict[str, int] = Field(default_factory=dict)
+    message: str | None = None
     created_at: datetime = Field(default_factory=_now)
+
+    def primary_attempts(self) -> list[CodeAttempt]:
+        return [a for a in self.attempts if a.role is AttemptRole.PRIMARY]
 
 
 class AnswerResponse(_Model):
     """What the API returns for one question."""
 
     run_id: str
+    session_id: str
+    question: str
     status: RunStatus
     answer: str | None = None
     clarifying_question: str | None = None
+    message: str | None = Field(default=None, description="Reason, for non-answered statuses")
     result: Any = None
+    result_kind: ResultKind = ResultKind.NONE
     chart_urls: list[str] = Field(default_factory=list)
     code: str | None = Field(default=None, description="The code that produced the answer")
     verdict: Verdict | None = None
@@ -225,4 +257,32 @@ class AnswerResponse(_Model):
             raise ValueError("an answered response needs an answer")
         if self.status is RunStatus.NEEDS_CLARIFICATION and not self.clarifying_question:
             raise ValueError("needs_clarification requires a clarifying_question")
+        if (
+            self.status in (RunStatus.UNANSWERABLE, RunStatus.COULD_NOT_VERIFY, RunStatus.ERROR)
+            and not self.message
+        ):
+            raise ValueError(f"{self.status} requires a message")
         return self
+
+
+# --- API ----------------------------------------------------------------------------------------
+
+
+class SessionResponse(_Model):
+    session_id: str
+    file_name: str
+    n_rows: int
+    n_cols: int
+    profile: DataProfile
+
+
+class AskRequest(_Model):
+    question: str = Field(min_length=1)
+
+
+class HealthResponse(_Model):
+    status: str
+    version: str
+    llm_primary: str
+    llm_key_configured: bool
+    ollama_enabled: bool
