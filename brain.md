@@ -175,9 +175,13 @@ answer card and trace render correctly.
 
 ## 8. Known issues and open questions
 
-- **Pushes to GitHub did not start CI automatically** during Phase 1, though manual runs work.
-  The cause is unknown; check the repo's Actions settings and the workflow trigger after the next
-  push.
+- **Push-triggered CI (investigated 2026-12-15):** the first three pushes started no runs. GitHub
+  did process them (the Vercel app got check suites), but Actions created nothing and showed no
+  workflow-file error. After `gh workflow disable ci.yml` + `gh workflow enable ci.yml`, a push
+  with a new commit started CI on a temporary branch. A re-push of an existing commit still did
+  not. The likely cause is a stale workflow registration from when the repo was created, but this
+  is unproven. Confirm on the next push to `main`. If it recurs, repeat the disable/enable and
+  start runs with `gh workflow run ci.yml --ref main`.
 - **Groq free-tier caps:** about 10 RPM, 100 requests/day and 8K tokens/min per model (read from
   the docs on 2026-12-15, and the table had no plan label). A full benchmark needs about 250–350
   calls, so use `--setups`/`--datasets` and the cache.
